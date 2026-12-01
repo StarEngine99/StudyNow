@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "215924498815",
+    "firebase_url": "https://studynow-14c97-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "studynow-14c97",
+    "storage_bucket": "studynow-14c97.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215924498815:android:7bc362ee3a85d1bda97a4a",
+        "android_client_info": {
+          "package_name": "com.studynow.app.kxmzq"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "215924498815-tfa22767n8qdsnvpp7htgeqa5ga1jr9i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.studynow.app.kxmzq",
+            "certificate_hash": "317c259145c9d66a7c10423f3f0070b6ad21040f"
+          }
+        },
+        {
+          "client_id": "215924498815-deh7vpsruuphbk3qnsio61oisr5ep2lh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAS4Y2yvPvK_GypTeD8si2WoqKI56YcveI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "215924498815-deh7vpsruuphbk3qnsio61oisr5ep2lh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
