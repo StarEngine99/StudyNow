@@ -1,16 +1,19 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
 
 import 'notification_service.dart';
+import 'database_helper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -122,26 +125,60 @@ class Habit {
     required this.title,
     this.completed = false,
     this.time = const TimeOfDay(hour: 20, minute: 0),
+    this.streak = 0,
+    this.lastCompletedDate,
   });
   final String title;
   final bool completed;
   final TimeOfDay time;
+  final int streak;
+  final String? lastCompletedDate;
 
   Map<String, dynamic> toJson() => {
     'title': title,
     'completed': completed,
     'hour': time.hour,
     'minute': time.minute,
+    'streak': streak,
+    'lastCompletedDate': lastCompletedDate,
   };
 
-  factory Habit.fromJson(Map<String, dynamic> json) => Habit(
-    title: json['title'] as String,
-    completed: json['completed'] as bool? ?? false,
-    time: TimeOfDay(
+  factory Habit.fromJson(Map<String, dynamic> json) {
+    final title = json['title'] as String? ?? '';
+    var completed = json['completed'] as bool? ?? ((json['completed'] as int?) == 1);
+    final time = TimeOfDay(
       hour: json['hour'] as int? ?? 20,
       minute: json['minute'] as int? ?? 0,
-    ),
-  );
+    );
+    var streak = json['streak'] as int? ?? 0;
+    final lastCompletedDate = json['lastCompletedDate'] as String?;
+
+    // Auto reset streak if missed more than 1 day, and reset completed for new day
+    final now = DateTime.now();
+    final todayStr = "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+    final yesterday = now.subtract(const Duration(days: 1));
+    final yesterdayStr = "${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}";
+
+    if (lastCompletedDate != null) {
+      if (lastCompletedDate != todayStr && lastCompletedDate != yesterdayStr) {
+        streak = 0;
+      }
+      if (lastCompletedDate != todayStr) {
+        completed = false;
+      }
+    } else {
+      streak = 0;
+      completed = false;
+    }
+
+    return Habit(
+      title: title,
+      completed: completed,
+      time: time,
+      streak: streak,
+      lastCompletedDate: lastCompletedDate,
+    );
+  }
 }
 
 class InspirationQuote {
@@ -216,6 +253,7 @@ class StudyNowStore extends ChangeNotifier {
   String displayName = 'Sinh viên';
   String school = 'Đại học Quốc gia';
   String className = 'CNTT K65';
+  String avatarUrl = '';
   int quoteIndex = 0;
 
   void nextQuote() {
@@ -234,28 +272,15 @@ class StudyNowStore extends ChangeNotifier {
   bool notificationsEnabled = true;
 
   Future<void> _load() async {
+    courses = await DatabaseHelper.instance.getCourses();
+    exams = await DatabaseHelper.instance.getExams();
+    habits = await DatabaseHelper.instance.getHabits();
+
     final prefs = await SharedPreferences.getInstance();
-    final coursesJson = prefs.getString('courses');
-    final examsJson = prefs.getString('exams');
-    final habitsJson = prefs.getString('habits');
-    if (coursesJson != null) {
-      courses = (jsonDecode(coursesJson) as List)
-          .map((item) => Course.fromJson(item as Map<String, dynamic>))
-          .toList();
-    }
-    if (examsJson != null) {
-      exams = (jsonDecode(examsJson) as List)
-          .map((item) => Exam.fromJson(item as Map<String, dynamic>))
-          .toList();
-    }
-    if (habitsJson != null) {
-      habits = (jsonDecode(habitsJson) as List)
-          .map((item) => Habit.fromJson(item as Map<String, dynamic>))
-          .toList();
-    }
     displayName = prefs.getString('displayName') ?? 'Sinh viên';
     school = prefs.getString('school') ?? 'Đại học Quốc gia';
     className = prefs.getString('className') ?? 'CNTT K65';
+    avatarUrl = prefs.getString('avatarUrl') ?? (FirebaseAuth.instance.currentUser?.photoURL ?? '');
     darkMode = prefs.getBool('darkMode') ?? false;
     pomodoroMinutes = prefs.getInt('pomodoroMinutes') ?? 25;
     remainingSeconds = prefs.getInt('remainingSeconds') ?? pomodoroMinutes * 60;
@@ -263,23 +288,27 @@ class StudyNowStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _syncToFirebase() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final uid = user?.uid ?? 'guest';
+      final ref = FirebaseDatabase.instance.ref('users/$uid/habits');
+      final listJson = habits.map((h) => h.toJson()).toList();
+      await ref.set(listJson);
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
+    await DatabaseHelper.instance.saveAllCourses(courses);
+    await DatabaseHelper.instance.saveAllExams(exams);
+    await DatabaseHelper.instance.saveAllHabits(habits);
+    await _syncToFirebase();
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'courses',
-      jsonEncode(courses.map((item) => item.toJson()).toList()),
-    );
-    await prefs.setString(
-      'exams',
-      jsonEncode(exams.map((item) => item.toJson()).toList()),
-    );
-    await prefs.setString(
-      'habits',
-      jsonEncode(habits.map((item) => item.toJson()).toList()),
-    );
     await prefs.setString('displayName', displayName);
     await prefs.setString('school', school);
     await prefs.setString('className', className);
+    await prefs.setString('avatarUrl', avatarUrl);
     await prefs.setBool('darkMode', darkMode);
     await prefs.setInt('pomodoroMinutes', pomodoroMinutes);
     await prefs.setInt('remainingSeconds', remainingSeconds);
@@ -292,10 +321,11 @@ class StudyNowStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile(String name, String schoolName, String classValue) {
+  void updateProfile(String name, String schoolName, String classValue, String newAvatarUrl) {
     displayName = name.trim().isEmpty ? 'Sinh viên' : name.trim();
     school = schoolName.trim().isEmpty ? 'Đại học Quốc gia' : schoolName.trim();
     className = classValue.trim().isEmpty ? 'CNTT K65' : classValue.trim();
+    avatarUrl = newAvatarUrl.trim();
     _save();
     notifyListeners();
   }
@@ -460,12 +490,39 @@ class StudyNowStore extends ChangeNotifier {
   }
 
   void toggleHabit(int index) {
+    if (index < 0 || index >= habits.length) return;
     final habit = habits[index];
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final yesterdayStr = DateFormat('yyyy-MM-dd').format(DateTime.now().subtract(const Duration(days: 1)));
+
+    bool newCompleted = !habit.completed;
+    int newStreak = habit.streak;
+    String? newLastDate = habit.lastCompletedDate;
+
+    if (newCompleted) {
+      if (habit.lastCompletedDate == yesterdayStr) {
+        newStreak += 1;
+        newLastDate = todayStr;
+      } else if (habit.lastCompletedDate == todayStr) {
+        // already completed today, streak remains same
+      } else {
+        newStreak = 1;
+        newLastDate = todayStr;
+      }
+    } else {
+      if (habit.lastCompletedDate == todayStr) {
+        newStreak = newStreak > 1 ? newStreak - 1 : 0;
+        newLastDate = null;
+      }
+    }
+
     habits = [...habits];
     habits[index] = Habit(
       title: habit.title,
-      completed: !habit.completed,
+      completed: newCompleted,
       time: habit.time,
+      streak: newStreak,
+      lastCompletedDate: newLastDate,
     );
     _save();
     notifyListeners();
@@ -500,9 +557,7 @@ class StudyNowStore extends ChangeNotifier {
         } else {
           pomodoroRunning = false;
           _timer?.cancel();
-          if (notificationsEnabled) {
-            NotificationService.instance.showTestNotification();
-          }
+          NotificationService.instance.showPomodoroFinished();
         }
         _save();
         notifyListeners();
@@ -594,7 +649,17 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   bool _loading = false;
+  bool _isRegisterMode = false;
   String? _error;
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   Future<void> _signInWithGoogle() async {
     setState(() {
@@ -623,6 +688,38 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => _error = error.message ?? 'Đăng nhập Firebase thất bại');
     } catch (_) {
       setState(() => _error = 'Không thể đăng nhập bằng Google');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submitEmailAuth() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _error = 'Vui lòng nhập đầy đủ email và mật khẩu');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      if (_isRegisterMode) {
+        await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } else {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      }
+    } on FirebaseAuthException catch (error) {
+      setState(() => _error = error.message ?? 'Xác thực Firebase thất bại');
+    } catch (_) {
+      setState(() => _error = 'Có lỗi xảy ra');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -721,6 +818,50 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              _isRegisterMode ? 'Đăng ký tài khoản mới' : 'Đăng nhập Email / Mật khẩu',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _emailController,
+                              decoration: const InputDecoration(
+                                labelText: 'Email sinh viên',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.email_outlined),
+                              ),
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _passwordController,
+                              decoration: const InputDecoration(
+                                labelText: 'Mật khẩu',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.lock_outline),
+                              ),
+                              obscureText: true,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: _loading ? null : _submitEmailAuth,
+                              child: Text(_isRegisterMode ? 'Đăng ký' : 'Đăng nhập'),
+                            ),
+                            TextButton(
+                              onPressed: () => setState(() => _isRegisterMode = !_isRegisterMode),
+                              child: Text(_isRegisterMode ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký ngay'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     if (_error != null)
                       Card(
                         color: colors.errorContainer,
@@ -754,6 +895,108 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class ApiPostsScreen extends StatefulWidget {
+  const ApiPostsScreen({super.key});
+
+  @override
+  State<ApiPostsScreen> createState() => _ApiPostsScreenState();
+}
+
+class _ApiPostsScreenState extends State<ApiPostsScreen> {
+  late Future<List<dynamic>> _postsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _postsFuture = _fetchPosts();
+  }
+
+  Future<List<dynamic>> _fetchPosts() async {
+    final vnTitles = [
+      'Thông báo lịch thi kết thúc học phần Kỳ 1',
+      'Hướng dẫn đăng ký tín chỉ học kỳ mới cho sinh viên',
+      'Chia sẻ phương pháp học tập tập trung Pomodoro hiệu quả',
+      'Lịch sinh hoạt công dân sinh viên đầu năm học',
+      'Thông báo xét học bổng khuyến khích học tập',
+      'Mẹo duy trì chuỗi thói quen (Streak) mỗi ngày',
+      'Hướng dẫn ôn tập môn Lập trình di động Flutter & Dart',
+      'Thông báo nghỉ lễ và lịch học bù học kỳ',
+      'Tổng hợp tài liệu lập trình Android & Firebase',
+      'Hướng dẫn sử dụng cơ sở dữ liệu SQLite offline',
+    ];
+    final vnBodies = [
+      'Nhà trường thông báo lịch thi kết thúc học phần các môn chung và chuyên ngành. Sinh viên xem kỹ số báo danh và phòng thi.',
+      'Thời gian đăng ký tín chỉ trực tuyến bắt đầu từ thứ Hai tuần tới. Sinh viên kiểm tra tài khoản và học phần tiên quyết.',
+      'Phương pháp Pomodoro với chu kỳ 25 phút tập trung và 5 phút nghỉ giúp não bộ duy trì sự tỉnh táo và ghi nhớ tốt hơn.',
+      'Buổi sinh hoạt công dân sinh viên toàn trường diễn ra vào sáng thứ Bảy tại Hội trường lớn. Sự hiện diện của sinh viên là bắt buộc.',
+      'Phòng Công tác sinh viên thông báo danh sách sinh viên đủ điều kiện nhận học bổng khuyến khích học tập học kỳ vừa qua.',
+      'Duy trì thói quen học tập đều đặn mỗi ngày giúp xây dựng chuỗi streak ấn tượng và rèn luyện tính kỷ luật bản thân.',
+      'Ôn tập kỹ các Widget cơ bản, Quản lý trạng thái với Provider, kết nối Sqflite và Firebase Realtime Database cho bài tập lớn.',
+      'Lịch nghỉ lễ và các buổi học bù đã được cập nhật trên cổng thông tin sinh viên. Sinh viên chú ý theo dõi.',
+      'Kho tài liệu lập trình di động đã được cập nhật đầy đủ mã nguồn mẫu, slide bài giảng và hướng dẫn tích hợp REST API.',
+      'Cơ sở dữ liệu SQLite cục bộ giúp ứng dụng lưu trữ offline an toàn các môn học, lịch thi và thói quen ngay trên thiết bị.',
+    ];
+
+    try {
+      final response = await http.get(Uri.parse('https://jsonplaceholder.typicode.com/posts?_limit=10'));
+      if (response.statusCode == 200) {
+        final list = jsonDecode(response.body) as List<dynamic>;
+        for (int i = 0; i < list.length; i++) {
+          if (i < vnTitles.length) {
+            list[i]['title'] = vnTitles[i];
+            list[i]['body'] = vnBodies[i];
+          }
+        }
+        return list;
+      }
+    } catch (_) {}
+
+    return List.generate(10, (index) => {
+      'id': index + 1,
+      'title': vnTitles[index % vnTitles.length],
+      'body': vnBodies[index % vnBodies.length],
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Bảng tin sinh viên (REST API)'),
+      ),
+      body: FutureBuilder<List<dynamic>>(
+        future: _postsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          } else if (snapshot.hasError) {
+            return Center(child: Text('Lỗi: ${snapshot.error}'));
+          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const Center(child: Text('Không có dữ liệu bài viết.'));
+          }
+          final posts = snapshot.data!;
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: posts.length,
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              return Card(
+                elevation: 2,
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                child: ListTile(
+                  leading: CircleAvatar(child: Text('${post['id']}')),
+                  title: Text(post['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(post['body'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -914,21 +1157,25 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (value) => setState(() => index = value),
         destinations: const [
           NavigationDestination(
+            key: Key('nav_dashboard'),
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Tổng quan',
           ),
           NavigationDestination(
+            key: Key('nav_academic'),
             icon: Icon(Icons.calendar_month_outlined),
             selectedIcon: Icon(Icons.calendar_month),
             label: 'Lịch học',
           ),
           NavigationDestination(
+            key: Key('nav_habits'),
             icon: Icon(Icons.local_fire_department_outlined),
             selectedIcon: Icon(Icons.local_fire_department),
             label: 'Thói quen',
           ),
           NavigationDestination(
+            key: Key('nav_pomodoro'),
             icon: Icon(Icons.timer_outlined),
             selectedIcon: Icon(Icons.timer),
             label: 'Pomodoro',
@@ -1052,32 +1299,107 @@ class DashboardPage extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: FilledButton.tonalIcon(
+                  child: FilledButton.icon(
+                    key: const Key('rest_api_button'),
                     onPressed: () {
-                      final shell = context
-                          .findAncestorStateOfType<_MainShellState>();
-                      shell?.openPomodoro();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ApiPostsScreen()),
+                      );
                     },
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Học Pomodoro'),
+                    icon: const Icon(Icons.api),
+                    label: const Text('Bảng tin REST API'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.tonalIcon(
+                    key: const Key('sqlite_test_button'),
                     onPressed: () async {
-                      await NotificationService.instance.requestPermission();
-                      await NotificationService.instance.showTestNotification();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Đã gửi thông báo thử')),
-                      );
+                      try {
+                        final testCourse = Course(
+                          subject: 'Môn Test SQLite',
+                          room: 'P.101',
+                          day: DateTime.now().weekday,
+                          start: const TimeOfDay(hour: 8, minute: 0),
+                          end: const TimeOfDay(hour: 9, minute: 30),
+                          lecturer: 'GV Test',
+                        );
+                        await DatabaseHelper.instance.insertCourse(testCourse);
+                        final list = await DatabaseHelper.instance.getCourses();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Sqflite CRUD Test OK! Tổng số môn: ${list.length}')),
+                        );
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Lỗi Sqflite: $e')),
+                        );
+                      }
                     },
-                    icon: const Icon(Icons.notifications_active_outlined),
-                    label: const Text('Thử thông báo'),
+                    icon: const Icon(Icons.storage),
+                    label: const Text('Test SQLite'),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Tiện ích sinh viên (Responsive GridView & LayoutBuilder)',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 100,
+                          child: GridView.builder(
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              childAspectRatio: 2.2,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                            ),
+                            itemCount: 3,
+                            itemBuilder: (context, index) {
+                              final titles = ['Lịch học', 'Lịch thi', 'Thói quen'];
+                              final icons = [Icons.book, Icons.event_note, Icons.local_fire_department];
+                              return Container(
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(icons[index], size: 16, color: Theme.of(context).colorScheme.primary),
+                                      const SizedBox(width: 4),
+                                      Text(titles[index], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
             Card(
@@ -1239,16 +1561,21 @@ class _CoursesTab extends StatefulWidget {
 
 class _CoursesTabState extends State<_CoursesTab> {
   int selectedDay = 0;
+  String searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
     return Consumer<StudyNowStore>(
       builder: (context, store, _) {
-        final filtered = selectedDay == 0
-            ? store.courses
-            : store.courses
-                  .where((course) => course.day == selectedDay)
-                  .toList();
+        final query = searchQuery.toLowerCase();
+        final filtered = store.courses.where((course) {
+          final matchesDay = selectedDay == 0 || course.day == selectedDay;
+          final matchesQuery = query.isEmpty ||
+              course.subject.toLowerCase().contains(query) ||
+              course.room.toLowerCase().contains(query) ||
+              course.lecturer.toLowerCase().contains(query);
+          return matchesDay && matchesQuery;
+        }).toList();
         return OrientationBuilder(
           builder: (context, orientation) {
             final isLandscape = orientation == Orientation.landscape;
@@ -1259,6 +1586,18 @@ class _CoursesTabState extends State<_CoursesTab> {
               ),
               body: Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        labelText: 'Tìm kiếm môn học, phòng, giảng viên...',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (val) => setState(() => searchQuery = val),
+                    ),
+                  ),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -1622,48 +1961,84 @@ class _CoursesTabState extends State<_CoursesTab> {
   }
 }
 
-class _ExamsTab extends StatelessWidget {
+class _ExamsTab extends StatefulWidget {
+  @override
+  State<_ExamsTab> createState() => _ExamsTabState();
+}
+
+class _ExamsTabState extends State<_ExamsTab> {
+  String searchQuery = '';
+
   @override
   Widget build(BuildContext context) {
     return Consumer<StudyNowStore>(
-      builder: (context, store, _) => Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showAddExam(context),
-          child: const Icon(Icons.add),
-        ),
-        body: store.exams.isEmpty
-            ? const Center(child: Text('Chưa có lịch thi'))
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: store.exams.length,
-                itemBuilder: (_, index) {
-                  final exam = store.exams[index];
-                  return Card(
-                    child: ListTile(
-                      title: Text(exam.subject),
-                      subtitle: Text(
-                        '${exam.room} • ${DateFormat('dd/MM/yyyy HH:mm').format(exam.time)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            onPressed: () => _showEditExam(context, index, exam),
-                            tooltip: 'Sửa lịch thi',
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 20),
-                            onPressed: () => store.removeExam(index),
-                            tooltip: 'Xóa lịch thi',
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+      builder: (context, store, _) {
+        final query = searchQuery.toLowerCase();
+        final filtered = store.exams.where((exam) {
+          return query.isEmpty ||
+              exam.subject.toLowerCase().contains(query) ||
+              exam.room.toLowerCase().contains(query) ||
+              exam.examType.toLowerCase().contains(query);
+        }).toList();
+
+        return Scaffold(
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => _showAddExam(context),
+            child: const Icon(Icons.add),
+          ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Tìm kiếm lịch thi, phòng, loại thi...',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (val) => setState(() => searchQuery = val),
+                ),
               ),
-      ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(child: Text('Không tìm thấy lịch thi'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: filtered.length,
+                        itemBuilder: (_, index) {
+                          final exam = filtered[index];
+                          final actualIndex = store.exams.indexOf(exam);
+                          return Card(
+                            child: ListTile(
+                              title: Text(exam.subject),
+                              subtitle: Text(
+                                '${exam.room} • ${DateFormat('dd/MM/yyyy HH:mm').format(exam.time)}',
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, size: 20),
+                                    onPressed: () => _showEditExam(context, actualIndex, exam),
+                                    tooltip: 'Sửa lịch thi',
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 20),
+                                    onPressed: () => store.removeExam(actualIndex),
+                                    tooltip: 'Xóa lịch thi',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1903,35 +2278,88 @@ class _ExamsTab extends StatelessWidget {
 class HabitsPage extends StatelessWidget {
   const HabitsPage({super.key});
 
+  Stream<List<Habit>> _habitsStream() async* {
+    final user = FirebaseAuth.instance.currentUser;
+    final uid = user?.uid ?? 'guest';
+    final ref = FirebaseDatabase.instance.ref('users/$uid/habits');
+
+    await for (final event in ref.onValue) {
+      final value = event.snapshot.value;
+      List<Habit> list = [];
+      if (value != null) {
+        if (value is List) {
+          list = value.where((e) => e != null).map((e) {
+            final m = Map<String, dynamic>.from(e as Map);
+            return Habit.fromJson(m);
+          }).toList();
+        } else if (value is Map) {
+          list = value.values.map((e) {
+            final m = Map<String, dynamic>.from(e as Map);
+            return Habit.fromJson(m);
+          }).toList();
+        }
+      }
+      yield list;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<StudyNowStore>(
       builder: (context, store, _) => Scaffold(
+        appBar: AppBar(
+          title: StreamBuilder<List<Habit>>(
+            stream: _habitsStream(),
+            builder: (context, snapshot) {
+              final habits = snapshot.data ?? store.habits;
+              final totalStreak = habits.fold<int>(0, (sum, h) => sum + h.streak);
+              return Text('Thói quen (Tổng Streak: $totalStreak ngày)');
+            },
+          ),
+          automaticallyImplyLeading: false,
+        ),
         floatingActionButton: FloatingActionButton(
           onPressed: () => _showAddHabit(context),
           child: const Icon(Icons.add),
         ),
-        body: store.habits.isEmpty
-            ? const Center(child: Text('Chưa có thói quen'))
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: store.habits.length,
-                itemBuilder: (_, index) {
-                  final habit = store.habits[index];
-                  return Card(
-                    child: CheckboxListTile(
-                      value: habit.completed,
-                      onChanged: (_) => store.toggleHabit(index),
-                      title: Text(habit.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('Nhắc nhở lúc ${_formatTime(habit.time)}'),
-                      secondary: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => store.removeHabit(index),
-                      ),
+        body: StreamBuilder<List<Habit>>(
+          stream: _habitsStream(),
+          builder: (context, snapshot) {
+            final habits = snapshot.data ?? store.habits;
+            if (habits.isEmpty) {
+              return const Center(child: Text('Chưa có thói quen. Nhấn nút + để thêm.'));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: habits.length,
+              itemBuilder: (_, index) {
+                final habit = habits[index];
+                return Card(
+                  child: CheckboxListTile(
+                    value: habit.completed,
+                    onChanged: (_) {
+                      final storeIndex = store.habits.indexWhere((h) => h.title == habit.title);
+                      if (storeIndex != -1) {
+                        store.toggleHabit(storeIndex);
+                      }
+                    },
+                    title: Text(habit.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('Nhắc nhở lúc ${_formatTime(habit.time)} • 🔥 Chuỗi streak: ${habit.streak} ngày'),
+                    secondary: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () {
+                        final storeIndex = store.habits.indexWhere((h) => h.title == habit.title);
+                        if (storeIndex != -1) {
+                          store.removeHabit(storeIndex);
+                        }
+                      },
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -2267,7 +2695,9 @@ class ProfileSheet extends StatelessWidget {
         final nameController = TextEditingController(text: store.displayName);
         final schoolController = TextEditingController(text: store.school);
         final classController = TextEditingController(text: store.className);
+        final avatarController = TextEditingController(text: store.avatarUrl);
         final user = FirebaseAuth.instance.currentUser;
+        final effectiveAvatar = store.avatarUrl.isNotEmpty ? store.avatarUrl : (user?.photoURL ?? '');
 
         return SingleChildScrollView(
           padding: EdgeInsets.only(
@@ -2285,14 +2715,17 @@ class ProfileSheet extends StatelessWidget {
                   CircleAvatar(
                     radius: 28,
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    child: Text(
-                      store.displayName.isNotEmpty ? store.displayName[0].toUpperCase() : 'S',
-                      style: TextStyle(
-                        fontSize: 22,
-                        color: Theme.of(context).colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    backgroundImage: effectiveAvatar.isNotEmpty ? NetworkImage(effectiveAvatar) : null,
+                    child: effectiveAvatar.isEmpty
+                        ? Text(
+                            store.displayName.isNotEmpty ? store.displayName[0].toUpperCase() : 'S',
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -2346,6 +2779,15 @@ class ProfileSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
+              TextField(
+                controller: avatarController,
+                decoration: const InputDecoration(
+                  labelText: 'URL Ảnh đại diện (Avatar URL)',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.image_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: store.darkMode,
@@ -2362,6 +2804,7 @@ class ProfileSheet extends StatelessWidget {
                       nameController.text,
                       schoolController.text,
                       classController.text,
+                      avatarController.text,
                     );
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(

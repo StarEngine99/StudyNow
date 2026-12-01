@@ -68,6 +68,26 @@ class NotificationService {
     );
   }
 
+  Future<void> showPomodoroFinished() async {
+    await initialize();
+    await _plugin.show(
+      888,
+      'Pomodoro Hoàn thành! 🍅',
+      'Đã hết giờ tập trung. Hãy nghỉ ngơi thư giãn nhé!',
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          'studynow_reminders',
+          'Nhắc lịch StudyNow',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 1000, 500, 1500]),
+        ),
+      ),
+    );
+  }
+
   Future<void> scheduleExam({
     required int id,
     required String subject,
