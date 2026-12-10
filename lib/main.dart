@@ -2337,9 +2337,31 @@ class HabitsPage extends StatelessWidget {
                 return Card(
                   child: CheckboxListTile(
                     value: habit.completed,
-                    onChanged: (_) {
+                    onChanged: (val) async {
                       final storeIndex = store.habits.indexWhere((h) => h.title == habit.title);
-                      if (storeIndex != -1) {
+                      if (storeIndex == -1) return;
+                      if (habit.completed && (val == false)) {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('⚠️ Cảnh báo mất chuỗi Streak'),
+                            content: Text('Bạn sắp bỏ hoàn thành thói quen "${habit.title}". Hành động này sẽ làm giảm chuỗi ngày hoàn thành liên tục (Streak) của bạn. Bạn có chắc chắn muốn tiếp tục?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Hủy'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Đồng ý bỏ'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          store.toggleHabit(storeIndex);
+                        }
+                      } else {
                         store.toggleHabit(storeIndex);
                       }
                     },
