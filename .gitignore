@@ -17,6 +17,9 @@
 /captures
 .externalNativeBuild
 .cxx
+*.doc
+*.docx
+/android/build
 local.properties
 .env
 /app/google-services.json

@@ -45,7 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Bảng tin sinh viên (REST API)'), findsOneWidget);
-    expect(find.text('Thông báo lịch thi kết thúc học phần Kỳ 1'), findsOneWidget);
+    expect(find.text('Bảng tin Đại học Đồng Tháp (REST API)'), findsOneWidget);
+    expect(find.text('Trường Đại học Đồng Tháp chính thức triển khai Kỳ thi Chứng chỉ tiếng Trung quốc tế HSK 3.0'), findsOneWidget);
   });
 }

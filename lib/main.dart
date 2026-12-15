@@ -918,28 +918,28 @@ class _ApiPostsScreenState extends State<ApiPostsScreen> {
 
   Future<List<dynamic>> _fetchPosts() async {
     final vnTitles = [
-      'Thông báo lịch thi kết thúc học phần Kỳ 1',
-      'Hướng dẫn đăng ký tín chỉ học kỳ mới cho sinh viên',
-      'Chia sẻ phương pháp học tập tập trung Pomodoro hiệu quả',
-      'Lịch sinh hoạt công dân sinh viên đầu năm học',
-      'Thông báo xét học bổng khuyến khích học tập',
-      'Mẹo duy trì chuỗi thói quen (Streak) mỗi ngày',
-      'Hướng dẫn ôn tập môn Lập trình di động Flutter & Dart',
-      'Thông báo nghỉ lễ và lịch học bù học kỳ',
-      'Tổng hợp tài liệu lập trình Android & Firebase',
-      'Hướng dẫn sử dụng cơ sở dữ liệu SQLite offline',
+      'Trường Đại học Đồng Tháp chính thức triển khai Kỳ thi Chứng chỉ tiếng Trung quốc tế HSK 3.0',
+      'Trường Đại học Đồng Tháp nâng cao năng lực số cho giáo dục vùng đồng bào dân tộc thiểu số',
+      'Tọa đàm về định hướng phát triển khoa học, công nghệ và đổi mới sáng tạo trong giáo dục đại học và cơ hội tham gia các nhiệm vụ tài trợ, đặt hàng của NAFOSTED',
+      'Thông báo lịch thi kết thúc học phần Kỳ 1 - Trường Đại học Đồng Tháp',
+      'Hướng dẫn đăng ký tín chỉ học kỳ mới trên cổng thông tin sinh viên DThU',
+      'Kế hoạch xét học bổng khuyến khích học tập sinh viên Trường ĐH Đồng Tháp',
+      'Thông báo sinh hoạt công dân sinh viên đầu khóa năm học 2026',
+      'Lịch nghỉ lễ và học bù chính thức của Trường Đại học Đồng Tháp',
+      'Hội sinh viên ĐH Đồng Tháp tổ chức các hoạt động tình nguyện ý nghĩa',
+      'Hướng dẫn sử dụng ứng dụng quản lý học tập StudyNow cho sinh viên DThU',
     ];
     final vnBodies = [
-      'Nhà trường thông báo lịch thi kết thúc học phần các môn chung và chuyên ngành. Sinh viên xem kỹ số báo danh và phòng thi.',
-      'Thời gian đăng ký tín chỉ trực tuyến bắt đầu từ thứ Hai tuần tới. Sinh viên kiểm tra tài khoản và học phần tiên quyết.',
-      'Phương pháp Pomodoro với chu kỳ 25 phút tập trung và 5 phút nghỉ giúp não bộ duy trì sự tỉnh táo và ghi nhớ tốt hơn.',
-      'Buổi sinh hoạt công dân sinh viên toàn trường diễn ra vào sáng thứ Bảy tại Hội trường lớn. Sự hiện diện của sinh viên là bắt buộc.',
-      'Phòng Công tác sinh viên thông báo danh sách sinh viên đủ điều kiện nhận học bổng khuyến khích học tập học kỳ vừa qua.',
-      'Duy trì thói quen học tập đều đặn mỗi ngày giúp xây dựng chuỗi streak ấn tượng và rèn luyện tính kỷ luật bản thân.',
-      'Ôn tập kỹ các Widget cơ bản, Quản lý trạng thái với Provider, kết nối Sqflite và Firebase Realtime Database cho bài tập lớn.',
-      'Lịch nghỉ lễ và các buổi học bù đã được cập nhật trên cổng thông tin sinh viên. Sinh viên chú ý theo dõi.',
-      'Kho tài liệu lập trình di động đã được cập nhật đầy đủ mã nguồn mẫu, slide bài giảng và hướng dẫn tích hợp REST API.',
-      'Cơ sở dữ liệu SQLite cục bộ giúp ứng dụng lưu trữ offline an toàn các môn học, lịch thi và thói quen ngay trên thiết bị.',
+      'Trong 02 ngày 10/12/2026 và 13/12/2026, Trung tâm Đào tạo và Khảo thí Tiếng Trung HSK Cơ sở Đồng bằng Sông Cửu Long – Trường Đại học Đồng Tháp đã tổ chức thành công kỳ thi... (14/12/2026 - 132 lượt xem)',
+      'Hơn 2.100 cán bộ quản lý, giáo viên và học sinh tại 04 tỉnh, thành phố khu vực Đồng bằng sông Cửu Long đã tham gia các lớp bồi dưỡng năng lực số do Trường Đại học Đồng Tháp phối hợp tổ chức... (13/12/2026 - 200 lượt xem)',
+      'Sáng ngày 12/12, Trường Đại học Đồng Tháp tổ chức Tọa đàm về định hướng phát triển khoa học, công nghệ và đổi mới sáng tạo trong giáo dục đại học và cơ hội tham gia các nhiệm vụ tài trợ... (12/12/2026 - 196 lượt xem)',
+      'Phòng Đào tạo Trường Đại học Đồng Tháp thông báo lịch thi kết thúc học phần các khoa. Sinh viên kiểm tra kỹ số báo danh, phòng thi và mang theo thẻ sinh viên.',
+      'Thời gian đăng ký tín chỉ trực tuyến bắt đầu từ thứ Hai tuần tới. Sinh viên truy cập hệ thống quản lý đào tạo của trường để thực hiện.',
+      'Phòng Công tác Chính trị & Học sinh Sinh viên thông báo xét học bổng khuyến khích học tập cho sinh viên đạt loại Giỏi trở lên trong học kỳ qua.',
+      'Buổi sinh hoạt công dân sinh viên toàn trường được tổ chức tại hội trường lớn. Sự hiện diện của sinh viên các lớp là bắt buộc.',
+      'Căn cứ vào kế hoạch năm học của Trường Đại học Đồng Tháp, lịch nghỉ lễ và học bù được cập nhật chi tiết trên cổng thông tin điện tử dthu.edu.vn.',
+      'Đoàn Thanh niên - Hội Sinh viên Trường ĐH Đồng Tháp phát động chuỗi hoạt động tình nguyện chào mừng năm học mới.',
+      'StudyNow là ứng dụng đồng hành cùng sinh viên Đại học Đồng Tháp trong việc quản lý thời khóa biểu, lịch thi, thói quen và Pomodoro.',
     ];
 
     try {
@@ -967,7 +967,7 @@ class _ApiPostsScreenState extends State<ApiPostsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bảng tin sinh viên (REST API)'),
+        title: const Text('Bảng tin Đại học Đồng Tháp (REST API)'),
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _postsFuture,
@@ -1108,6 +1108,10 @@ class _MainShellState extends State<MainShell> {
 
   void openPomodoro() {
     setState(() => index = 3);
+  }
+
+  void switchToTab(int tabIndex) {
+    setState(() => index = tabIndex);
   }
 
   @override
@@ -1296,53 +1300,19 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: const Key('rest_api_button'),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ApiPostsScreen()),
-                      );
-                    },
-                    icon: const Icon(Icons.api),
-                    label: const Text('Bảng tin REST API'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    key: const Key('sqlite_test_button'),
-                    onPressed: () async {
-                      try {
-                        final testCourse = Course(
-                          subject: 'Môn Test SQLite',
-                          room: 'P.101',
-                          day: DateTime.now().weekday,
-                          start: const TimeOfDay(hour: 8, minute: 0),
-                          end: const TimeOfDay(hour: 9, minute: 30),
-                          lecturer: 'GV Test',
-                        );
-                        await DatabaseHelper.instance.insertCourse(testCourse);
-                        final list = await DatabaseHelper.instance.getCourses();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Sqflite CRUD Test OK! Tổng số môn: ${list.length}')),
-                        );
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Lỗi Sqflite: $e')),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.storage),
-                    label: const Text('Test SQLite'),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('rest_api_button'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ApiPostsScreen()),
+                  );
+                },
+                icon: const Icon(Icons.api),
+                label: const Text('Bảng tin Đại học Đồng Tháp (REST API)'),
+              ),
             ),
             const SizedBox(height: 16),
             LayoutBuilder(
@@ -1357,7 +1327,7 @@ class DashboardPage extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Tiện ích sinh viên (Responsive GridView & LayoutBuilder)',
+                            'Tiện ích sinh viên',
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -1376,19 +1346,30 @@ class DashboardPage extends StatelessWidget {
                             itemBuilder: (context, index) {
                               final titles = ['Lịch học', 'Lịch thi', 'Thói quen'];
                               final icons = [Icons.book, Icons.event_note, Icons.local_fire_department];
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(icons[index], size: 16, color: Theme.of(context).colorScheme.primary),
-                                      const SizedBox(width: 4),
-                                      Text(titles[index], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                                    ],
+                              return InkWell(
+                                onTap: () {
+                                  final shell = context.findAncestorStateOfType<_MainShellState>();
+                                  if (index == 0 || index == 1) {
+                                    shell?.switchToTab(1);
+                                  } else if (index == 2) {
+                                    shell?.switchToTab(2);
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(icons[index], size: 16, color: Theme.of(context).colorScheme.primary),
+                                        const SizedBox(width: 4),
+                                        Text(titles[index], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );
